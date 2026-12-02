@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>国内外股市自动化新闻窗口 · Bark 实时推送</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111827;
+      --panel-hover: #161f32;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    header {
+      background: #0f1523;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 1.8s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .stat-pill b { color: var(--text); margin-left: 3px; }
+    .search-box {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      width: 210px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-green { background: #059669; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Feed Column */
+    .feed-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-right: 1px solid var(--border);
+    }
+    .filter-bar {
+      padding: 10px 18px;
+      background: #0d1320;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .tab-group {
+      display: flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    .health-bar {
+      padding: 6px 18px;
+      background: #0a0e16;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-ok { background: var(--green); }
+    .dot-err { background: var(--danger); }
+    .dot-off { background: #475569; }
+
+    .news-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .news-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px 14px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .news-card:hover { background: var(--panel-hover); }
+    .news-card.imp-high { border-left-color: var(--danger); }
+    .news-card.imp-medium { border-left-color: var(--warn); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .time-str {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .b-high { background: var(--danger-soft); color: #fca5a5; }
+    .b-medium { background: var(--warn-soft); color: #fcd34d; }
+    .b-market { background: var(--accent-soft); color: #93c5fd; }
+    .b-bull { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    .b-bear { background: var(--green-soft); color: #34d399; }
+    .b-kw { background: var(--purple-soft); color: #d8b4fe; }
+    .b-src { color: var(--muted); font-size: 11px; }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: #f8fafc;
+      margin-bottom: 5px;
+    }
+    .card-body {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      word-break: break-word;
+    }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .link-btn {
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .pushed-tag {
+      font-size: 11px;
+      color: #34d399;
+      background: var(--green-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    /* Right Sidebar */
+    .sidebar {
+      width: 370px;
+      flex-shrink: 0;
+      background: #0d1320;
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .side-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .side-card h2 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .field { margin-bottom: 11px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input[type="text"],
+    .field input[type="time"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field textarea { resize: vertical; min-height: 62px; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--accent);
+    }
+    .hint {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .row-gap {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .switch-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .log-item {
+      font-size: 12px;
+      padding: 7px 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .log-item .log-meta {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+
+    .empty {
+      text-align: center;
+      padding: 50px 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--border-strong);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+      z-index: 999;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 960px) {
+      .workspace { flex-direction: column; overflow-y: auto; }
+      body { overflow: auto; height: auto; }
+      .sidebar { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="live-dot" id="liveDot"></div>
+      <h1>国内外股市自动化新闻窗口</h1>
+      <span class="stat-pill" id="countdownPill">下次刷新: --s</span>
+    </div>
+    <div class="header-meta">
+      <span class="stat-pill">24h重大:<b id="statHigh">0</b></span>
+      <span class="stat-pill">24h已推手机:<b id="statPushed">0</b></span>
+      <input class="search-box" id="searchInput" type="text" placeholder="搜索股票、板块或关键词..." />
+      <button class="btn" id="refreshBtn" onclick="manualRefresh()">立即刷新</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left News Stream -->
+    <section class="feed-col">
+      <div class="filter-bar">
+        <div class="tab-group" id="marketTabs">
+          <button class="tab-btn active" data-val="ALL">全部市场</button>
+          <button class="tab-btn" data-val="CN">A股/国内</button>
+          <button class="tab-btn" data-val="HK">港股</button>
+          <button class="tab-btn" data-val="US">美股</button>
+          <button class="tab-btn" data-val="GLOBAL">全球宏观</button>
+        </div>
+
+        <div class="tab-group" id="impTabs">
+          <button class="tab-btn active" data-val="ALL">全部级别</button>
+          <button class="tab-btn" data-val="high">🔴 重大突发</button>
+          <button class="tab-btn" data-val="HIGH_MED">🟠 重要+</button>
+          <button class="tab-btn" data-val="MATCHED">⭐ 自选词命中</button>
+        </div>
+
+        <div class="tab-group" id="sentTabs">
+          <button class="tab-btn active" data-val="ALL">全部情绪</button>
+          <button class="tab-btn" data-val="bullish">▲ 偏利好</button>
+          <button class="tab-btn" data-val="bearish">▼ 偏利空</button>
+        </div>
+      </div>
+
+      <div class="health-bar" id="healthBar">
+        <span>数据源状态：正在连接...</span>
+      </div>
+
+      <div class="news-list" id="newsList">
+        <div class="empty">正在抓取国内外最新股市快讯，请稍候...</div>
+      </div>
+    </section>
+
+    <!-- Right Bark Settings Sidebar -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <h2>
+          <span>📱 Bark iPhone 推送设置</span>
+          <span id="barkStatusBadge" class="badge" style="background:#1e293b;color:#94a3b8;">未开启</span>
+        </h2>
+
+        <div class="field">
+          <label>Bark 推送链接或 Key</label>
+          <input type="text" id="barkUrl" placeholder="粘贴如 https://api.day.app/你的Key" />
+          <div class="hint">打开 iPhone 的 Bark App，直接复制首页任意一条示例链接粘贴进来即可。</div>
+        </div>
+
+        <div class="row-gap" style="margin-bottom: 12px;">
+          <button class="btn btn-green" style="flex:1;" id="testBarkBtn" onclick="testBark()">发送测试推送</button>
+          <button class="btn" style="flex:1;" id="saveCfgBtn" onclick="saveSettings()">保存设置</button>
+        </div>
+
+        <div class="field" style="padding: 8px 10px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
+          <label class="switch-label" style="margin:0;">
+            <span>开启自动推送到手机</span>
+            <input type="checkbox" id="barkEnabled" style="width:16px;height:16px;" />
+          </label>
+        </div>
+
+        <div class="field">
+          <label>自动推送触发级别（防刷屏）</label>
+          <select id="pushMinImp">
+            <option value="high">仅重大突发 + 自选词命中（推荐）</option>
+            <option value="medium">重大 + 重要快讯 + 自选词命中</option>
+            <option value="all">全部快讯（消息较多）</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>自选监控关键词（命中必推，逗号分隔）</label>
+          <textarea id="pushKeywords" placeholder="例如：美联储, 降息, 降准, 英伟达, 茅台, 半导体"></textarea>
+        </div>
+
+        <div class="field">
+          <label>自动推送的市场范围</label>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" class="mkt-cb" value="CN" /> A股 / 国内</label>
+            <label class="check-item"><input type="checkbox" class="mkt-cb" value="HK" /> 港股</label>
+            <label class="check-item"><input type="checkbox" class="mkt-cb" value="US" /> 美股</label>
+            <label class="check-item"><input type="checkbox" class="mkt-cb" value="GLOBAL" /> 全球宏观</label>
+          </div>
+        </div>
+
+        <div class="row-gap">
+          <div class="field" style="flex:1;">
+            <label>自动刷新频率</label>
+            <select id="refreshInterval">
+              <option value="30">每 30 秒</option>
+              <option value="60">每 1 分钟</option>
+              <option value="120">每 2 分钟</option>
+              <option value="300">每 5 分钟</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1;">
+            <label>Bark 提示音</label>
+            <select id="barkSound">
+              <option value="bell">bell（清脆）</option>
+              <option value="alarm">alarm（警报）</option>
+              <option value="glass">glass（玻璃）</option>
+              <option value="minuet">minuet（轻柔）</option>
+              <option value="default">系统默认</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:0;">
+          <label class="check-item" style="margin-bottom:6px;">
+            <input type="checkbox" id="quietEnabled" /> 开启夜间静音时段（不推送到手机）
+          </label>
+          <div class="row-gap">
+            <input type="time" id="quietStart" value="23:30" />
+            <span style="color:var(--muted);font-size:12px;">至</span>
+            <input type="time" id="quietEnd" value="07:30" />
+          </div>
+        </div>
+      </div>
+
+      <div class="side-card">
+        <h2>
+          <span>📋 最近推送记录</span>
+          <button class="btn btn-secondary btn-sm" onclick="loadPushLogs()">刷新</button>
+        </h2>
+        <div class="log-list" id="pushLogs">
+          <div style="font-size:12px;color:var(--muted);">暂无推送记录</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const MARKET_LABELS = { CN: 'A股/国内', HK: '港股', US: '美股', GLOBAL: '全球宏观' };
+    let filterMarket = 'ALL';
+    let filterImp = 'ALL';
+    let filterSent = 'ALL';
+    let nextFetchTs = 0;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return '--:--:--';
+      const d = new Date(ts * 1000);
+      const pad = n => String(n).padStart(2, '0');
+      const now = new Date();
+      const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      const hms = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      return sameDay ? hms : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hms}`;
+    }
+
+    function bindTabs(containerId, setter) {
+      const box = document.getElementById(containerId);
+      box.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          box.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          setter(btn.dataset.val);
+          loadNews();
+        });
+      });
+    }
+
+    async function loadNews() {
+      const q = document.getElementById('searchInput').value.trim();
+      const params = new URLSearchParams({
+        market: filterMarket,
+        importance: filterImp === 'MATCHED' ? 'ALL' : filterImp,
+        sentiment: filterSent,
+        matched: filterImp === 'MATCHED' ? '1' : '0',
+        q,
+        limit: '120',
+      });
+      try {
+        const res = await fetch('/api/news?' + params.toString());
+        const data = await res.json();
+        renderNews(data.items || []);
+        renderHealth(data.state?.source_health || {});
+        document.getElementById('statHigh').textContent = data.stats?.today_high ?? 0;
+        document.getElementById('statPushed').textContent = data.stats?.pushed_today ?? 0;
+        nextFetchTs = data.state?.next_fetch_ts || 0;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderHealth(health) {
+      const bar = document.getElementById('healthBar');
+      const keys = Object.keys(health);
+      if (!keys.length) return;
+      bar.innerHTML = '<span>数据源：</span>' + keys.map(k => {
+        const h = health[k];
+        const cls = h.status === 'ok' ? 'dot-ok' : (h.status === 'disabled' ? 'dot-off' : 'dot-err');
+        const info = h.status === 'ok' ? `${h.name}(${h.count})` : `${h.name}(${h.status === 'disabled' ? '已关' : '异常'})`;
+        return `<span class="source-chip" title="${escapeHtml(h.error || '正常')}"><i class="dot ${cls}"></i>${escapeHtml(info)}</span>`;
+      }).join('');
+    }
+
+    function renderNews(items) {
+      const list = document.getElementById('newsList');
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">当前筛选条件下暂无新闻（或正在首次抓取中，请几秒后查看）</div>';
+        return;
+      }
+      list.innerHTML = items.map(it => {
+        const impCls = it.importance === 'high' ? 'imp-high' : (it.importance === 'medium' ? 'imp-medium' : '');
+        const impBadge = it.importance === 'high'
+          ? '<span class="badge b-high">🔴 重大</span>'
+          : (it.importance === 'medium' ? '<span class="badge b-medium">🟠 重要</span>' : '');
+        const sentBadge = it.sentiment === 'bullish'
+          ? '<span class="badge b-bull">▲ 偏利好</span>'
+          : (it.sentiment === 'bearish' ? '<span class="badge b-bear">▼ 偏利空</span>' : '');
+        const kwBadges = (it.matched_keywords || []).map(k => `<span class="badge b-kw">★ ${escapeHtml(k)}</span>`).join('');
+        const mktLabel = MARKET_LABELS[it.market] || it.market;
+        const showBody = it.content && it.content !== it.title;
+        const pushBtn = it.pushed
+          ? `<span class="pushed-tag">✓ 已推手机</span>`
+          : `<button class="btn btn-secondary btn-sm" onclick="pushSingle('${it.id}', this)">推送到手机</button>`;
+        const linkHtml = it.url ? `<a class="link-btn" href="${escapeHtml(it.url)}" target="_blank" rel="noopener">原文 ↗</a>` : '';
+
+        return `
+          <article class="news-card ${impCls}">
+            <div class="card-top">
+              <div class="badges">
+                <span class="time-str">${fmtTime(it.published_ts)}</span>
+                <span class="badge b-market">${escapeHtml(mktLabel)}</span>
+                ${impBadge}
+                ${sentBadge}
+                ${kwBadges}
+                <span class="b-src">${escapeHtml(it.source_name)}</span>
+              </div>
+              <div class="card-actions">
+                ${pushBtn}
+                ${linkHtml}
+              </div>
+            </div>
+            <div class="card-title">${escapeHtml(it.title)}</div>
+            ${showBody ? `<div class="card-body">${escapeHtml(it.content)}</div>` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function manualRefresh() {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.textContent = '抓取中...';
+      try {
+        const res = await fetch('/api/refresh', { method: 'POST' });
+        const data = await res.json();
+        const nc = data.result?.new_count ?? 0;
+        const pc = data.result?.pushed_count ?? 0;
+        showToast(`刷新完成：新增 ${nc} 条快讯` + (pc > 0 ? `，已推送 ${pc} 条到手机` : ''));
+        await loadNews();
+        await loadPushLogs();
+      } catch (e) {
+        showToast('刷新失败，请检查网络');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '立即刷新';
+      }
+    }
+
+    async function pushSingle(id, btn) {
+      btn.disabled = true;
+      btn.textContent = '推送中...';
+      try {
+        const res = await fetch('/api/push-item', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast('已推送到你的 iPhone！');
+          await loadNews();
+          await loadPushLogs();
+        } else {
+          showToast('推送失败：' + (data.message || '请先填写 Bark 链接'));
+          btn.disabled = false;
+          btn.textContent = '推送到手机';
+        }
+      } catch (e) {
+        showToast('请求失败');
+        btn.disabled = false;
+        btn.textContent = '推送到手机';
+      }
+    }
+
+    async function loadConfig() {
+      const res = await fetch('/api/config');
+      const cfg = await res.json();
+      document.getElementById('barkUrl').value = cfg.bark_url || '';
+      document.getElementById('barkEnabled').checked = !!cfg.bark_enabled;
+      document.getElementById('pushMinImp').value = cfg.push_min_importance || 'high';
+      document.getElementById('pushKeywords').value = (cfg.push_keywords || []).join(', ');
+      document.getElementById('refreshInterval').value = String(cfg.refresh_interval_sec || 60);
+      document.getElementById('barkSound').value = cfg.bark_sound || 'bell';
+      document.getElementById('quietEnabled').checked = !!cfg.quiet_hours_enabled;
+      document.getElementById('quietStart').value = cfg.quiet_start || '23:30';
+      document.getElementById('quietEnd').value = cfg.quiet_end || '07:30';
+
+      const mkts = new Set(cfg.push_markets || ['CN', 'HK', 'US', 'GLOBAL']);
+      document.querySelectorAll('.mkt-cb').forEach(cb => {
+        cb.checked = mkts.has(cb.value);
+      });
+      updateBarkBadge(!!cfg.bark_enabled && !!(cfg.bark_url || '').trim());
+    }
+
+    function updateBarkBadge(active) {
+      const el = document.getElementById('barkStatusBadge');
+      if (active) {
+        el.textContent = '自动推送运行中';
+        el.style.background = 'rgba(16,185,129,0.18)';
+        el.style.color = '#34d399';
+      } else {
+        el.textContent = '未开启';
+        el.style.background = '#1e293b';
+        el.style.color = '#94a3b8';
+      }
+    }
+
+    async function saveSettings() {
+      const push_markets = Array.from(document.querySelectorAll('.mkt-cb:checked')).map(cb => cb.value);
+      const payload = {
+        bark_url: document.getElementById('barkUrl').value.trim(),
+        bark_enabled: document.getElementById('barkEnabled').checked,
+        push_min_importance: document.getElementById('pushMinImp').value,
+        push_keywords: document.getElementById('pushKeywords').value,
+        push_markets,
+        refresh_interval_sec: Number(document.getElementById('refreshInterval').value),
+        bark_sound: document.getElementById('barkSound').value,
+        quiet_hours_enabled: document.getElementById('quietEnabled').checked,
+        quiet_start: document.getElementById('quietStart').value,
+        quiet_end: document.getElementById('quietEnd').value,
+      };
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        updateBarkBadge(payload.bark_enabled && !!payload.bark_url);
+        showToast('设置已保存！');
+      } else {
+        showToast('保存失败：' + (data.error || '未知错误'));
+      }
+    }
+
+    async function testBark() {
+      const barkUrl = document.getElementById('barkUrl').value.trim();
+      if (!barkUrl) {
+        showToast('请先在上方粘贴你的 Bark 链接或 Key');
+        return;
+      }
+      const btn = document.getElementById('testBarkBtn');
+      btn.disabled = true;
+      btn.textContent = '发送中...';
+      try {
+        const res = await fetch('/api/test-bark', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bark_url: barkUrl,
+            bark_sound: document.getElementById('barkSound').value,
+          }),
+        });
+        const data = await res.json();
+        showToast(data.ok ? '✅ 测试推送已发送，请查看 iPhone！' : ('❌ ' + data.message));
+        await loadPushLogs();
+      } catch (e) {
+        showToast('测试请求失败');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '发送测试推送';
+      }
+    }
+
+    async function loadPushLogs() {
+      try {
+        const res = await fetch('/api/push-logs');
+        const data = await res.json();
+        const box = document.getElementById('pushLogs');
+        const logs = data.logs || [];
+        if (!logs.length) {
+          box.innerHTML = '<div style="font-size:12px;color:var(--muted);">暂无推送记录</div>';
+          return;
+        }
+        box.innerHTML = logs.map(l => `
+          <div class="log-item">
+            <div class="log-meta">
+              <span class="${l.status === 'ok' ? 'log-ok' : 'log-err'}">${l.status === 'ok' ? '✓ 成功' : '✗ 失败'}</span>
+              <span>${fmtTime(l.created_ts)}</span>
+            </div>
+            <div style="color:#e2e8f0;line-height:1.35;">${escapeHtml(l.title)}</div>
+            ${l.status !== 'ok' ? `<div style="color:#f87171;font-size:11px;margin-top:2px;">${escapeHtml(l.message)}</div>` : ''}
+          </div>
+        `).join('');
+      } catch (e) {}
+    }
+
+    // Countdown & auto-polling UI
+    setInterval(() => {
+      const pill = document.getElementById('countdownPill');
+      if (!nextFetchTs) return;
+      const diff = Math.max(0, nextFetchTs - Math.floor(Date.now() / 1000));
+      pill.textContent = diff > 0 ? `下次刷新: ${diff}s` : '正在自动刷新...';
+    }, 1000);
+
+    setInterval(() => {
+      loadNews();
+      loadPushLogs();
+    }, 12000);
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      clearTimeout(window._searchTimer);
+      window._searchTimer = setTimeout(loadNews, 250);
+    });
+
+    bindTabs('marketTabs', v => { filterMarket = v; });
+    bindTabs('impTabs', v => { filterImp = v; });
+    bindTabs('sentTabs', v => { filterSent = v; });
+
+    loadConfig();
+    loadNews();
+    loadPushLogs();
+  </script>
+</body>
+</html>

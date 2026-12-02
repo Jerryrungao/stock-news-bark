@@ -1,0 +1,57 @@
+name: 国内外股市新闻定时推送 (Bark)
+
+on:
+  schedule:
+    # 每 15 分钟自动巡检一次（免费额度充足；若为公开仓库可改成 */5 * * * *）
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_push:
+        description: '仅发送一条测试推送到 iPhone（勾选后立即测试连接）'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  fetch-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 恢复历史去重缓存
+        uses: actions/cache/restore@v4
+        with:
+          path: state/pushed_ids.json
+          key: stock-news-pushed-${{ github.run_id }}
+          restore-keys: |
+            stock-news-pushed-
+
+      - name: 执行国内外股市新闻抓取与 Bark 推送
+        env:
+          BARK_URL: ${{ secrets.BARK_URL }}
+          TEST_PUSH: ${{ inputs.test_push }}
+          # 以下可选参数均可在仓库 Settings -> Variables 中自定义覆盖
+          PUSH_MIN_IMPORTANCE: ${{ vars.PUSH_MIN_IMPORTANCE || 'high' }}
+          PUSH_MARKETS: ${{ vars.PUSH_MARKETS || 'CN,HK,US,GLOBAL' }}
+          PUSH_KEYWORDS: ${{ vars.PUSH_KEYWORDS || '美联储,降息,加息,降准,央行,证监会,关税,英伟达,人工智能,半导体,突发' }}
+          BARK_GROUP: ${{ vars.BARK_GROUP || '股市快讯' }}
+          BARK_SOUND: ${{ vars.BARK_SOUND || 'bell' }}
+          QUIET_HOURS: ${{ vars.QUIET_HOURS || '' }}
+          MAX_AGE_MINUTES: ${{ vars.MAX_AGE_MINUTES || '45' }}
+          MAX_PUSH_PER_RUN: ${{ vars.MAX_PUSH_PER_RUN || '5' }}
+        run: python cloud_push.py
+
+      - name: 保存去重缓存（避免重复推送）
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state/pushed_ids.json
+          key: stock-news-pushed-${{ github.run_id }}
