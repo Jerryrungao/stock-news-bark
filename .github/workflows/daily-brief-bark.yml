@@ -1,0 +1,50 @@
+name: 每日盘前早报与持仓收盘汇总 (Bark)
+
+on:
+  schedule:
+    # 北京时间 周一至周五 08:30（UTC 00:30）-> 盘前早报
+    - cron: '30 0 * * 1-5'
+    # 北京时间 周一至周五 15:10（UTC 07:10）-> 持仓股收盘汇总
+    - cron: '10 7 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '选择要立即发送的简报类型'
+        required: true
+        default: 'close'
+        type: choice
+        options:
+          - close
+          - morning
+
+jobs:
+  send-daily-brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 发送每日简报到 Bark
+        env:
+          BARK_URL: ${{ secrets.BARK_URL }}
+          BARK_SOUND: ${{ vars.BARK_SOUND || 'bell' }}
+          PUSH_KEYWORDS: ${{ vars.PUSH_KEYWORDS || '' }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          if [ -n "$INPUT_MODE" ]; then
+            MODE="$INPUT_MODE"
+          elif [ "$EVENT_SCHEDULE" = "30 0 * * 1-5" ]; then
+            MODE="morning"
+          else
+            MODE="close"
+          fi
+          echo "Running daily brief mode: $MODE"
+          python daily_brief.py --mode "$MODE"

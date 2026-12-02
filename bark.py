@@ -107,7 +107,7 @@ def send_bark_push(
 
     payload: Dict[str, Any] = {
         "title": title[:120],
-        "body": body[:600],
+        "body": body[:1500],
         "group": group or "股市快讯",
         "isArchive": 1,
     }
