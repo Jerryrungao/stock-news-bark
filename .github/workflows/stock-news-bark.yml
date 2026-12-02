@@ -2,8 +2,8 @@ name: 国内外股市新闻定时推送 (Bark)
 
 on:
   schedule:
-    # 每 15 分钟自动巡检一次（免费额度充足；若为公开仓库可改成 */5 * * * *）
-    - cron: '*/15 * * * *'
+    # 每 30 分钟自动巡检一次
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       test_push:
@@ -41,11 +41,11 @@ jobs:
           # 以下可选参数均可在仓库 Settings -> Variables 中自定义覆盖
           PUSH_MIN_IMPORTANCE: ${{ vars.PUSH_MIN_IMPORTANCE || 'high' }}
           PUSH_MARKETS: ${{ vars.PUSH_MARKETS || 'CN,HK,US,GLOBAL' }}
-          PUSH_KEYWORDS: ${{ vars.PUSH_KEYWORDS || '美联储,降息,加息,降准,央行,证监会,关税,英伟达,人工智能,半导体,突发' }}
+          PUSH_KEYWORDS: ${{ vars.PUSH_KEYWORDS || '宏昌电子,水晶光电,三花智控,国轩高科,神州信息,拓维信息,常山北明,洽洽食品,城地香江,好想你,固态电池,储能,存储芯片,AI短剧,华为,鸿蒙,昇腾,算力,信创,人形机器人,创业板,美联储,降息,加息,降准,央行,证监会,关税,英伟达,人工智能,半导体,突发' }}
           BARK_GROUP: ${{ vars.BARK_GROUP || '股市快讯' }}
           BARK_SOUND: ${{ vars.BARK_SOUND || 'bell' }}
           QUIET_HOURS: ${{ vars.QUIET_HOURS || '' }}
-          MAX_AGE_MINUTES: ${{ vars.MAX_AGE_MINUTES || '45' }}
+          MAX_AGE_MINUTES: ${{ vars.MAX_AGE_MINUTES || '65' }}
           MAX_PUSH_PER_RUN: ${{ vars.MAX_PUSH_PER_RUN || '5' }}
         run: python cloud_push.py
 
